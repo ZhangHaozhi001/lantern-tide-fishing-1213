@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Tide — Dawn Pier Fishing</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game-canvas" width="1280" height="720" aria-label="Lantern Tide fishing game"></canvas>
+
+  <div class="hud" id="hud-top">
+    <div class="brand">
+      <h1>Lantern <span>Tide</span></h1>
+      <p id="day-line">Day 1 · Clear dawn · Reed Shallows to Lantern Trench</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stat-coins">0</b><span>Coins</span></div>
+      <div class="stat"><b id="stat-caught">0</b><span>Caught</span></div>
+      <div class="stat"><b id="stat-casts">20</b><span>Casts left</span></div>
+      <div class="stat"><b id="stat-dex">0/12</b><span>Species log</span></div>
+    </div>
+  </div>
+
+  <div class="hud" id="hud-bottom">
+    <div id="prompt">Hold to charge your cast, release to throw.
+      <small>Mouse aims · SPACE or mouse hold casts · L log &amp; shop · H help</small>
+    </div>
+    <div class="controls">
+      <button id="btn-shop" type="button">Log &amp; Shop (L)</button>
+      <button id="btn-sound" type="button">Sound: on</button>
+      <button id="btn-help" type="button">Help (H)</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+
+  <section class="panel" id="catch-card" aria-live="polite">
+    <div class="rarity" id="catch-rarity">Common</div>
+    <h2 id="catch-name">Copper Minnow</h2>
+    <div class="weight" id="catch-weight">0.24 kg</div>
+    <canvas id="catch-canvas" width="680" height="300"></canvas>
+    <p class="note" id="catch-note"></p>
+    <div class="value" id="catch-value">Worth 3 coins</div>
+    <button class="primary" id="btn-keep" type="button">Keep it — sell at the log (Enter)</button>
+  </section>
+
+  <aside class="panel" id="side-panel">
+    <h2>Harbor Log &amp; Shop</h2>
+    <p class="sub" id="shop-summary"></p>
+    <div id="shop-body"></div>
+    <button class="primary" id="btn-close-shop" type="button" style="margin-top:16px">Back to the pier (L)</button>
+  </aside>
+
+  <section class="panel" id="help-panel">
+    <h2>How to fish Lantern Tide</h2>
+    <ul>
+      <li><b>Aim</b> with the mouse (or <kbd>A</kbd>/<kbd>D</kbd>). Short casts land in the Reed Shallows, long casts reach the Lantern Trench where the big, rare fish live.</li>
+      <li><b>Cast:</b> hold <kbd>SPACE</kbd> or the mouse button to charge power, release to throw. Watch the wind on breezy days.</li>
+      <li><b>Hook:</b> nibbles are teases. When the bobber plunges and <b>!</b> flashes, press <kbd>SPACE</kbd> or click at once. A fast press is a <b>Perfect Hook</b> worth +25%.</li>
+      <li><b>Reel:</b> hold to reel, release to let the fish run. Keep the tension needle out of the red — a full strain meter snaps the line. Steer with <kbd>A</kbd>/<kbd>D</kbd> against the fish's runs.</li>
+      <li><b>Sell &amp; upgrade</b> in the Log &amp; Shop (<kbd>L</kbd>): better rods widen the hook window, lines take more strain, lures draw rare fish, reels wind faster.</li>
+      <li>Each day holds 20 casts and its own weather. Finish the quests, fill the 12-species log, and chase Old Lanternback in the trench.</li>
+    </ul>
+    <button class="primary" id="btn-close-help" type="button">Start fishing (H)</button>
+  </section>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
