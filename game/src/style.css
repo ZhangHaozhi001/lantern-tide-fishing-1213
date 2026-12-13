@@ -181,6 +181,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
   display: none;
 }
 #side-panel.show { display: block; }
+#btn-close-shop { position: sticky; bottom: 0; width: 100%; }
 #side-panel h2 { margin: 0 0 4px; font-size: 26px; }
 #side-panel h3 { margin: 18px 0 8px; color: var(--gold); letter-spacing: 0.06em; }
 #side-panel .sub { color: rgba(255, 246, 227, 0.82); margin: 0 0 10px; }

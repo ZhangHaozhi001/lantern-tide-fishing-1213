@@ -44,10 +44,36 @@ const freshSave = () => ({
   zoneCaught: { reeds: 0, channel: 0, trench: 0 }, rareCaught: 0,
 });
 
+function sanitizeSave(raw) {
+  const base = freshSave();
+  if (!raw || typeof raw !== "object") return base;
+  const num = (v, d, lo, hi) => Number.isFinite(v) ? clamp(v, lo, hi) : d;
+  const out = { ...base };
+  out.coins = Math.floor(num(raw.coins, base.coins, 0, 999999));
+  out.day = Math.floor(num(raw.day, 1, 1, 9999));
+  out.castsLeft = Math.floor(num(raw.castsLeft, 20, 0, 20));
+  out.caught = Math.floor(num(raw.caught, 0, 0, 999999));
+  out.earned = Math.floor(num(raw.earned, 0, 0, 9999999));
+  out.rareCaught = Math.floor(num(raw.rareCaught, 0, 0, 999999));
+  out.weatherIdx = ((Math.floor(num(raw.weatherIdx, 0, -999, 999)) % WEATHERS.length) + WEATHERS.length) % WEATHERS.length;
+  for (const g of GEAR) out.gear[g.id] = Math.floor(num(raw.gear?.[g.id], 0, 0, g.levels.length - 1));
+  for (const z of ZONES) out.zoneCaught[z.id] = Math.floor(num(raw.zoneCaught?.[z.id], 0, 0, 999999));
+  const known = new Set(SPECIES.map((sp) => sp.id));
+  out.bag = Array.isArray(raw.bag) ? raw.bag.filter((i) => i && known.has(i.id) && Number.isFinite(i.kg) && Number.isFinite(i.value))
+    .map((i) => ({ id: i.id, kg: i.kg, value: Math.max(1, Math.round(i.value)), perfect: !!i.perfect })) : [];
+  out.dex = {}; out.best = {};
+  for (const sp of SPECIES) {
+    const n = Math.floor(num(raw.dex?.[sp.id], 0, 0, 999999));
+    if (n > 0) { out.dex[sp.id] = n; out.best[sp.id] = num(raw.best?.[sp.id], sp.minKg, 0, sp.maxKg * 2); }
+  }
+  out.questsDone = Array.isArray(raw.questsDone) ? raw.questsDone.filter((id) => QUESTS.some((q) => q.id === id)) : [];
+  return out;
+}
+
 let save = freshSave();
 try {
   const raw = localStorage.getItem("lantern-tide-save-v1");
-  if (raw && !shotMode) save = { ...freshSave(), ...JSON.parse(raw) };
+  if (raw && !shotMode) save = sanitizeSave(JSON.parse(raw));
 } catch { /* private mode: play without saving */ }
 
 function persist() {
@@ -167,6 +193,7 @@ function releaseCast() {
   };
   game.state = "flying";
   save.castsLeft -= 1;
+  persist();
   sound.cast();
   refreshHud();
   setPrompt(`Cast away — heading for the ${game.zone.name}…`, `${game.zone.depth} deep · ${save.castsLeft} casts left today`);
@@ -210,13 +237,13 @@ function strike() {
     return;
   }
   if (game.state !== "bite") return;
-  const perfect = game.biteTimer < 0.34;
+  const perfect = game.biteTimer < 0.34 + save.gear.rod * 0.05;
   const species = game.pendingSpecies;
   const kg = rollWeight(species, rng);
   game.fish = {
     species, kg, perfect,
     x: game.bobber.tx, y: game.bobber.ty + 30,
-    dist: 100, tension: 18, strain: 0,
+    dist: Math.round(38 + game.castFrac * 62), tension: 18, strain: 0,
     mode: "run", modeTimer: 1.1, runDir: rng() > 0.5 ? 1 : -1,
     wiggle: 0, jump: 0, tired: 0, reelClick: 0,
   };
@@ -254,6 +281,7 @@ function landFish() {
   save.bag.push({ id: f.species.id, kg: f.kg, value, perfect: f.perfect });
   game.lastCatch = { species: f.species, kg: f.kg, value, perfect: f.perfect, record };
   game.state = "caught";
+  game.bobber = null;
   sound.catchJingle(f.species.rarity);
   splash(430, 452, 42, 1.7);
   showCatchCard();
@@ -463,6 +491,7 @@ function closeCatchCard() {
 function bagValue() { return save.bag.reduce((sum, item) => sum + item.value, 0); }
 
 function openShop(dayEnd = false) {
+  if (game.state === "caught") { toast("Keep the catch first!"); return; }
   game.shopOpen = true;
   renderShop(dayEnd);
   els.sidePanel.classList.add("show");
@@ -568,6 +597,9 @@ function renderShop(dayEnd = false) {
     game.state = "aim";
     game.bobber = null;
     game.fish = null;
+    game.pendingSpecies = null;
+    game.reelHeld = false;
+    els.catchCard.classList.remove("show");
     persist(); refreshHud(); closeShop();
     toast(`Day ${save.day}: ${weather().name}`);
     setPrompt(`Day ${save.day} — ${weather().name}. ${weather().note}`, aimHint());
@@ -802,7 +834,7 @@ function drawLineAndBobber(hand) {
 
   let target = null;
   if (game.state === "aim" || game.state === "charging") {
-    const frac = game.state === "charging" ? 0.08 + game.power * 0.92 : game.aimFrac;
+    const frac = game.state === "charging" ? clamp(0.08 + game.power * 0.92 + weather().wind * 0.05, 0.03, 1) : game.aimFrac;
     target = landingFor(clamp(frac, 0.03, 1));
     // Aim marker and dotted forecast.
     ctx.strokeStyle = "rgba(255,246,227,0.85)";
@@ -1039,11 +1071,13 @@ function pressAction() {
   else if (game.state === "dayend") openShop(true);
 }
 function releaseAction() {
-  if (game.state === "charging") releaseCast();
+  if (!game.shopOpen && !game.helpOpen && game.state === "charging") releaseCast();
   game.reelHeld = false;
 }
 
-canvas.addEventListener("pointerdown", (e) => { e.preventDefault(); pressAction(); });
+canvas.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); pressAction(); });
+window.addEventListener("blur", () => { game.reelHeld = false; game.keys.clear(); game.steer = 0; });
+window.addEventListener("pointercancel", () => { game.reelHeld = false; });
 window.addEventListener("pointerup", releaseAction);
 canvas.addEventListener("pointermove", (e) => {
   const rect = canvas.getBoundingClientRect();
